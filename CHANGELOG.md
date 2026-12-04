@@ -23,7 +23,7 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 ### Fixed
 
 - A feed nested deeper than 256 elements is malformed instead of overflowing the stack.
-- A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics.
+- A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.
 - A cron step near `u32::MAX` no longer overflows.
 - A cache entry of the wrong shape is a miss, not an error on every lookup.
