@@ -75,7 +75,7 @@ impl Currency {
     /// # Ok::<(), money_for_rust_laravel::MoneyError>(())
     /// ```
     pub fn custom(code: &str, exponent: u32, name: Option<&str>, symbol: Option<&str>) -> Result<Self, MoneyError> {
-        let code = code.trim().to_uppercase();
+        let code = normalize_code(code);
         if !is_custom_code(&code) {
             return Err(InvalidCurrency::Code { code, iso: false }.into());
         }
@@ -87,7 +87,7 @@ impl Currency {
             }
             .into());
         }
-        let name = name.map_or_else(|| code.clone(), |name| name.trim().to_owned());
+        let name = name.map_or_else(|| code.clone(), |name| name.trim_matches(PHP_TRIM).to_owned());
         if name.is_empty() {
             return Err(InvalidCurrency::Name { code }.into());
         }
@@ -271,4 +271,13 @@ impl IntoCurrency for &String {
     fn into_currency(self) -> Result<Currency, MoneyError> {
         Currency::of(self)
     }
+}
+
+/// The characters PHP's `trim()` strips: ASCII whitespace and NUL, nothing else.
+pub(crate) const PHP_TRIM: &[char] = &[' ', '\t', '\n', '\r', '\0', '\u{b}'];
+
+/// A currency code as PHP's `strtoupper(trim($code))` normalises it: only ASCII whitespace is
+/// trimmed and only ASCII letters change case, so `ſek` never becomes `SEK`.
+pub(crate) fn normalize_code(code: &str) -> String {
+    code.trim_matches(PHP_TRIM).to_ascii_uppercase()
 }

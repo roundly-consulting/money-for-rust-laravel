@@ -110,10 +110,11 @@ fn field(field: &str, min: u32, max: u32, names: &[&str], name_base: u32) -> Opt
         if start > end {
             return None;
         }
-        let mut current = start;
-        while current <= end {
-            *selected.get_mut(usize::try_from(current).ok()?)? = true;
-            current += step;
+        let mut current = Some(start);
+        while let Some(value) = current.filter(|value| *value <= end) {
+            *selected.get_mut(usize::try_from(value).ok()?)? = true;
+            // A step past `u32::MAX` ends the walk instead of overflowing.
+            current = value.checked_add(step);
         }
     }
     Some(selected)
@@ -156,6 +157,14 @@ mod tests {
                 .unwrap_or_else(|error| panic!("{error}"))
                 .matches(&at(2026, 9, 27, 0, 45))
         );
+    }
+
+    #[test]
+    fn a_huge_step_selects_only_its_start() {
+        let cron = Cron::parse("5/4294967295 * * * *").unwrap_or_else(|error| panic!("{error}"));
+        assert!(cron.matches(&at(2026, 9, 27, 0, 5)));
+        assert!(!cron.matches(&at(2026, 9, 27, 0, 0)));
+        assert!(!cron.matches(&at(2026, 9, 27, 0, 4)));
     }
 
     #[test]

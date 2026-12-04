@@ -6,9 +6,10 @@ use laravel::time::civil::Date;
 use package_toolkit_for_rust_laravel::async_trait;
 use serde::{Deserialize, Serialize};
 
-use super::cache::{RateCacheGeneration, repository};
+use super::cache::{RateCacheGeneration, get_shaped, repository};
 use super::ecb_xml::{self, Feed};
 use super::{ExchangeRate, dates};
+use crate::currency::normalize_code;
 use crate::error::{ExchangeRateFetchFailed, ExchangeRateUnavailable, InvalidConfiguration, MoneyError};
 use crate::models::CurrencyRate;
 use crate::{Currency, CurrencyRegistry, EcbFeed, ExchangeConfig, Ratio};
@@ -87,7 +88,8 @@ impl ArrayExchangeRateProvider {
     {
         let mut provider = Self {
             rates: BTreeMap::new(),
-            pivot: pivot.map(str::to_owned),
+            // `MoneyConfig::pivot()` upper-cases the pivot; the rate keys are upper-cased too.
+            pivot: pivot.map(normalize_code),
             source: source.to_owned(),
         };
         for (key, value) in rates {
@@ -113,9 +115,9 @@ impl ArrayExchangeRateProvider {
             ));
         }
         self.rates
-            .entry(base.trim().to_uppercase())
+            .entry(normalize_code(base))
             .or_default()
-            .insert(quote.trim().to_uppercase(), ratio);
+            .insert(normalize_code(quote), ratio);
         Ok(())
     }
 
@@ -180,7 +182,7 @@ impl DatabaseExchangeRateProvider {
         Self {
             max_age_days: config.max_age_days,
             timezone: config.timezone.clone(),
-            pivot: config.pivot.clone(),
+            pivot: config.pivot.as_deref().map(normalize_code),
         }
     }
 
@@ -188,8 +190,8 @@ impl DatabaseExchangeRateProvider {
     pub async fn row(&self, base: &str, quote: &str, date: Date) -> laravel::Result<Option<CurrencyRate>> {
         CurrencyRate::query()
             .filter(
-                CurrencyRate::base_currency.eq(base.trim().to_uppercase())
-                    & CurrencyRate::quote_currency.eq(quote.trim().to_uppercase())
+                CurrencyRate::base_currency.eq(normalize_code(base))
+                    & CurrencyRate::quote_currency.eq(normalize_code(quote))
                     & CurrencyRate::effective_date.le(date),
             )
             .order_by(CurrencyRate::effective_date.desc())
@@ -301,7 +303,10 @@ impl EcbExchangeRateProvider {
     async fn days(&self, feed: EcbFeed) -> laravel::Result<Feed> {
         let repository = repository(self.config.cache_store.as_deref())?;
         let key = self.cache_key(feed);
-        if let Some(cached) = repository.get::<Feed>(&key).await?.filter(|feed| !feed.is_empty()) {
+        if let Some(cached) = get_shaped::<Feed>(&repository, &key)
+            .await?
+            .filter(|feed| !feed.is_empty())
+        {
             return Ok(cached);
         }
         let days = self.download(feed).await?;
@@ -564,8 +569,7 @@ impl ExchangeRateProvider for CachingExchangeRateProvider {
             to.code()
         );
         let repository = self.generation.repository()?;
-        if let Some(rate) = repository
-            .get::<CachedRate>(&key)
+        if let Some(rate) = get_shaped::<CachedRate>(&repository, &key)
             .await?
             .and_then(|cached| Self::hit(cached, from, to))
         {

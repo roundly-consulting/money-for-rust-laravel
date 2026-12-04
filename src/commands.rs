@@ -32,7 +32,7 @@ pub async fn list_currencies(
     } else {
         registry.all()
     };
-    let codes: Vec<String> = code.iter().map(|code| code.trim().to_uppercase()).collect();
+    let codes: Vec<String> = code.iter().map(|code| crate::currency::normalize_code(code)).collect();
     if !codes.is_empty() {
         currencies.retain(|currency| codes.iter().any(|code| code == currency.code()));
     }
@@ -140,7 +140,8 @@ pub async fn prune_rates(
         (Some(before), _) => parse_date(&before),
         (None, Some(days)) if !days.is_empty() && days.bytes().all(|byte| byte.is_ascii_digit()) => {
             let today = dates::today_in(&ExchangeConfig::current().timezone)?;
-            days.parse::<i64>().ok().map(|days| dates::days_before(today, days))
+            // Like PHP's `(int)` cast, a count beyond `i64` saturates.
+            Some(dates::days_before(today, days.parse::<i64>().unwrap_or(i64::MAX)))
         }
         _ => None,
     };

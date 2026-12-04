@@ -80,7 +80,7 @@ impl ExchangeFake {
     /// When it wasn't.
     #[track_caller]
     pub fn assert_rate_requested(&self, from: &str, to: &str) {
-        let pair = format!("{}/{}", from.to_uppercase(), to.to_uppercase());
+        let pair = format!("{}/{}", from.to_ascii_uppercase(), to.to_ascii_uppercase());
         let requested = self.requested();
         assert!(
             requested.contains(&pair),
@@ -154,7 +154,7 @@ impl ExchangeFake {
     /// When none matches, or `rate` isn't a decimal.
     #[track_caller]
     pub fn assert_stored(&self, from: &str, to: &str, rate: Option<&str>, source: Option<&str>) {
-        let (from, to) = (from.to_uppercase(), to.to_uppercase());
+        let (from, to) = (from.to_ascii_uppercase(), to.to_ascii_uppercase());
         let expected = rate.map(|rate| Ratio::of_decimal(rate).unwrap_or_else(|error| panic!("{error}")));
         let matched = self.stored().iter().any(|stored| {
             stored.from().code() == from

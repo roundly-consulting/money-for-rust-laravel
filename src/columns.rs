@@ -26,7 +26,7 @@ impl MoneyColumns {
         let Some(amount) = amount else {
             return Ok(None);
         };
-        let Some(code) = currency.filter(|code| !code.trim().is_empty()) else {
+        let Some(code) = currency.filter(|code| !code.trim_matches(crate::currency::PHP_TRIM).is_empty()) else {
             return Err(InvalidMoneyValue::MissingCurrency {
                 key: key.to_owned(),
                 column: format!("{key}_currency"),
@@ -37,7 +37,7 @@ impl MoneyColumns {
             .find(code)
             .ok_or_else(|| InvalidMoneyValue::UnregisteredCurrency {
                 key: key.to_owned(),
-                code: code.trim().to_uppercase(),
+                code: crate::currency::normalize_code(code),
             })?;
         let text = amount.to_string();
         let corrupt = || InvalidMoneyValue::Corrupt {
@@ -110,7 +110,11 @@ impl MoneyJson {
                         corrupt("the minor amount decoded to a float (a JSON number beyond PHP_INT_MAX)").into(),
                     );
                 }
-                let payload = json!({ "minor": object.get("minor"), "currency": object.get("currency") });
+                let payload = json!({
+                    "minor": object.get("minor"),
+                    "decimal": object.get("decimal"),
+                    "currency": object.get("currency"),
+                });
                 Money::from_json(&payload).map(Some)
             }
             _ => Err(corrupt("expected a JSON object with minor and currency").into()),

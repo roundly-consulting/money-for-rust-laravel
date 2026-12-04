@@ -18,3 +18,16 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - Commands `money:currencies`, `money:rates:refresh`, `money:rates:prune`, `money:convert`.
 - `MoneyResource`, `MoneyColumns`/`MoneyJson` column helpers, `MoneyBlueprint` schema helpers, `money_from_input`, `MoneyBag`.
 - Validation rules `MoneyAmount` and `CurrencyCode`, with en and sk messages.
+- `minor_units::{normalize, from_decimal, rescale, to_i64}`, like the PHP `MinorUnits`.
+
+### Fixed
+
+- A feed nested deeper than 256 elements is malformed instead of overflowing the stack.
+- A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics.
+- A lower-case `exchange.pivot` crosses rates like the upper-case one.
+- A cron step near `u32::MAX` no longer overflows.
+- A cache entry of the wrong shape is a miss, not an error on every lookup.
+- Currency codes fold ASCII only, like PHP's `strtoupper(trim())`.
+- `MoneyJson::read` reads the `decimal` key and refuses a payload whose amounts disagree.
+- `InvalidMoneyValue` and `InvalidExchangeRate` are server errors (500), not 422.
+- The queued refresh goes through the `ExchangeApi` binding (so the fake sees it), and a failed dispatch releases its unique lock.

@@ -57,15 +57,17 @@ pub enum MoneyError {
     InvalidDiscount(#[from] InvalidDiscount),
     /// An exchange rate is invalid.
     #[error(transparent)]
-    #[status(422)]
+    #[status(500)]
     InvalidExchangeRate(#[from] InvalidExchangeRate),
     /// The crate's configuration is invalid.
     #[error(transparent)]
     #[status(500)]
     InvalidConfiguration(#[from] InvalidConfiguration),
-    /// A stored or submitted value isn't a valid money amount.
+    /// A stored value isn't a valid money amount, or an amount can't be stored. The data came
+    /// from the database or the application, not the request, so it is a server error (PHP:
+    /// a plain exception).
     #[error(transparent)]
-    #[status(422)]
+    #[status(500)]
     InvalidMoneyValue(#[from] InvalidMoneyValue),
     /// A percentage is invalid.
     #[error(transparent)]
@@ -98,7 +100,7 @@ pub enum MoneyError {
 impl MoneyError {
     pub(crate) fn unknown_currency(code: &str) -> Self {
         Self::UnknownCurrency {
-            code: code.trim().to_uppercase(),
+            code: crate::currency::normalize_code(code),
         }
     }
 

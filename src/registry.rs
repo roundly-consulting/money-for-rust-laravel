@@ -54,7 +54,7 @@ impl CurrencyRegistry {
 
     /// The currency with `code`, when registered.
     pub fn find(&self, code: &str) -> Option<Currency> {
-        let code = code.trim().to_uppercase();
+        let code = crate::currency::normalize_code(code);
         if let Some(custom) = self.custom.get(&code) {
             return Some(custom.clone());
         }

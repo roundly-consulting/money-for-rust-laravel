@@ -40,7 +40,7 @@ impl CurrencyCode {
             allowed: Some(
                 codes
                     .into_iter()
-                    .map(|code| code.as_ref().trim().to_uppercase())
+                    .map(|code| crate::currency::normalize_code(code.as_ref()))
                     .collect(),
             ),
             iso_only: false,
@@ -72,7 +72,10 @@ impl CurrencyCode {
 }
 
 fn normalize(codes: Vec<String>) -> Vec<String> {
-    codes.into_iter().map(|code| code.trim().to_uppercase()).collect()
+    codes
+        .into_iter()
+        .map(|code| crate::currency::normalize_code(&code))
+        .collect()
 }
 
 impl ValidationRule for CurrencyCode {

@@ -7,7 +7,7 @@ use laravel::time::ToSpan;
 
 use crate::data;
 use crate::exchange::dates;
-use crate::{EcbFeed, ExchangeApi, ExchangeManager, MoneyError};
+use crate::{EcbFeed, ExchangeApi, MoneyError};
 
 /// How long a queued refresh keeps its source and feed from being queued again, in seconds.
 const UNIQUE_FOR: i64 = 600;
@@ -39,8 +39,13 @@ impl RefreshExchangeRates {
             from: input.from.map(dates::format),
             to: input.to.map(dates::format),
         };
-        if cache::add(&job.unique_key(), true, UNIQUE_FOR.seconds()).await? {
-            job.dispatch().await?;
+        let key = job.unique_key();
+        if cache::add(&key, true, UNIQUE_FOR.seconds()).await?
+            && let Err(error) = job.dispatch().await
+        {
+            // Nothing was queued, so nothing will release the lock: a retry must not wait it out.
+            cache::forget(&key).await?;
+            return Err(error);
         }
         Ok(())
     }
@@ -65,7 +70,9 @@ impl RefreshExchangeRates {
 
 #[job(name = "money.refresh-exchange-rates")]
 impl RefreshExchangeRates {
-    async fn handle(self, exchange: Inject<ExchangeManager>) -> laravel::Result<()> {
+    // The contract, not the manager: a swapped-in fake sees the refresh, as `Exchange::fake()`
+    // does in PHP, where the job's action receives the faked manager.
+    async fn handle(self, exchange: Inject<dyn ExchangeApi>) -> laravel::Result<()> {
         let result = match self.input() {
             Ok(input) => exchange.refresh(input).await.map(|_| ()),
             Err(error) => Err(error.into()),

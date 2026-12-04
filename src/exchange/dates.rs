@@ -7,7 +7,7 @@ use std::time::SystemTime;
 use laravel::context::Context;
 use laravel::time::civil::Date;
 use laravel::time::tz::{Offset, TimeZone};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{Span, Timestamp};
 
 use crate::error::{InvalidConfiguration, MoneyError};
 
@@ -37,9 +37,14 @@ pub(crate) fn is_future(date: Date) -> bool {
     date > now().to_zoned_datetime(TimeZone::fixed(Offset::constant(14))).date()
 }
 
-/// `date` minus `days` days, clamped at the earliest date.
+/// `date` minus `days` days, clamped at the earliest date (any count: PHP's `subDays()` takes
+/// every integer, where a span beyond jiff's range would panic).
 pub(crate) fn days_before(date: Date, days: i64) -> Date {
-    date.checked_sub(days.days()).unwrap_or(Date::MIN)
+    Span::new()
+        .try_days(days)
+        .ok()
+        .and_then(|span| date.checked_sub(span).ok())
+        .unwrap_or(Date::MIN)
 }
 
 /// `Y-m-d`.

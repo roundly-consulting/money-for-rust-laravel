@@ -10,6 +10,10 @@ use crate::math::Decimal;
 
 const NAMESPACE: &str = "http://www.ecb.int/vocabulary/2002-08-01/eurofxref";
 
+/// The deepest element nesting read, libxml's default limit (the PHP twin's parser). The
+/// envelope is four deep; a deeper document is refused before it can exhaust the stack.
+const MAX_DEPTH: usize = 256;
+
 /// Days (`Y-m-d`, newest first) to `code → canonical rate` (EUR = 1).
 pub(crate) type Feed = Vec<(String, BTreeMap<String, String>)>;
 
@@ -116,7 +120,7 @@ impl<'a> Reader<'a> {
     fn document(mut self) -> Option<Element> {
         self.misc()?;
         let tag = self.start_tag()?;
-        let root = self.element(tag, &[])?;
+        let root = self.element(tag, &[], 1)?;
         self.misc()?;
         self.rest.is_empty().then_some(root)
     }
@@ -179,8 +183,12 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Reads the content of `tag` up to its end tag, with the namespace scope of its parents.
-    fn element(&mut self, tag: Tag, scope: &[(String, String)]) -> Option<Element> {
+    /// Reads the content of `tag` (at nesting `depth`) up to its end tag, with the namespace
+    /// scope of its parents.
+    fn element(&mut self, tag: Tag, scope: &[(String, String)], depth: usize) -> Option<Element> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
         let mut scope = scope.to_vec();
         let mut attributes = Vec::new();
         for (key, value) in tag.attributes {
@@ -230,7 +238,7 @@ impl<'a> Reader<'a> {
                 self.rest = &after[after.find("?>")? + 2..];
             } else {
                 let child = self.start_tag()?;
-                element.children.push(self.element(child, &scope)?);
+                element.children.push(self.element(child, &scope, depth + 1)?);
             }
         }
     }

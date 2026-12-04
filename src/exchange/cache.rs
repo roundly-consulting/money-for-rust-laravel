@@ -1,5 +1,6 @@
 use laravel::cache::{self, Repository};
 use laravel::time::ToSpan;
+use serde::de::DeserializeOwned;
 
 use crate::ExchangeConfig;
 
@@ -30,8 +31,7 @@ impl RateCacheGeneration {
     /// The current token, starting a generation when there is none.
     pub(crate) async fn current(&self) -> laravel::Result<String> {
         let repository = self.repository()?;
-        if let Some(current) = repository
-            .get::<String>(&self.key())
+        if let Some(current) = get_shaped::<String>(&repository, &self.key())
             .await?
             .filter(|token| !token.is_empty())
         {
@@ -74,4 +74,12 @@ pub(crate) fn repository(store: Option<&str>) -> laravel::Result<Repository> {
         Some(name) => cache::store(name),
         None => cache::manager().default_store(),
     }
+}
+
+/// The entry at `key` when it decodes as `T`. Anything else (another release's shape, another
+/// writer's value under the prefix) is a miss that the next write replaces, as in the PHP twin,
+/// rather than an error on every lookup until the entry expires.
+pub(crate) async fn get_shaped<T: DeserializeOwned>(repository: &Repository, key: &str) -> laravel::Result<Option<T>> {
+    let value = repository.get::<serde_json::Value>(key).await?;
+    Ok(value.and_then(|value| serde_json::from_value(value).ok()))
 }
