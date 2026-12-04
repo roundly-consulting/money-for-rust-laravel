@@ -1,6 +1,9 @@
-//! The package's use cases. The manager calls them; call them directly when you need one
-//! without the container.
+//! The package's use cases, one struct with one `execute` each.
 
-mod greet;
+mod prune_exchange_rates;
+mod refresh_exchange_rates;
+mod store_exchange_rates;
 
-pub use greet::Greet;
+pub use prune_exchange_rates::PruneExchangeRates;
+pub use refresh_exchange_rates::RefreshExchangeRates;
+pub use store_exchange_rates::StoreExchangeRates;
