@@ -256,7 +256,7 @@ impl ExchangeApi for ExchangeFake {
 
     async fn refresh(&self, input: data::RefreshExchangeRates) -> laravel::Result<RefreshResult> {
         // Like the real refresh, an unknown source is an error.
-        let manager = match laravel::resolve::<ExchangeManager>().await {
+        let manager = match package_toolkit_for_rust_laravel::app::resolve::<ExchangeManager>().await {
             Ok(manager) => (*manager).clone(),
             Err(_) => ExchangeManager::default(),
         };

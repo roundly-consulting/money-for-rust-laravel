@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
 use laravel::time::civil::Date;
-use package_toolkit_for_rust_laravel::async_trait;
+use package_toolkit_for_rust_laravel::{app, async_trait};
 
 use crate::actions::{PruneExchangeRates, RefreshExchangeRates, StoreExchangeRates};
 use crate::data::{self, RefreshResult};
@@ -149,16 +149,19 @@ impl ExchangeApi for ExchangeManager {
     }
 
     async fn refresh(&self, input: data::RefreshExchangeRates) -> laravel::Result<RefreshResult> {
+        app::ensure_running("ExchangeManager::refresh()")?;
         RefreshExchangeRates::new(self.clone(), ExchangeConfig::current())
             .execute(input)
             .await
     }
 
     async fn refresh_later(&self, input: data::RefreshExchangeRates) -> laravel::Result<()> {
+        app::ensure_running("ExchangeManager::refresh_later()")?;
         crate::jobs::RefreshExchangeRates::queue(input).await
     }
 
     async fn store(&self, rates: Vec<ExchangeRate>) -> laravel::Result<RefreshResult> {
+        app::ensure_running("ExchangeManager::store()")?;
         StoreExchangeRates::new(ExchangeConfig::current()).execute(rates).await
     }
 
@@ -178,6 +181,7 @@ impl ExchangeApi for ExchangeManager {
     }
 
     async fn prune(&self, input: data::PruneExchangeRates) -> laravel::Result<u64> {
+        app::ensure_running("ExchangeManager::prune()")?;
         PruneExchangeRates::new(ExchangeConfig::current()).execute(input).await
     }
 }

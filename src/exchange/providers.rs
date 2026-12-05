@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use laravel::time::ToSpan;
 use laravel::time::civil::Date;
-use package_toolkit_for_rust_laravel::async_trait;
+use package_toolkit_for_rust_laravel::{app, async_trait};
 use serde::{Deserialize, Serialize};
 
 use super::cache::{RateCacheGeneration, get_shaped, repository};
@@ -230,6 +230,7 @@ impl DatabaseExchangeRateProvider {
 #[async_trait]
 impl ExchangeRateProvider for DatabaseExchangeRateProvider {
     async fn rate(&self, from: &Currency, to: &Currency, on: Option<Date>) -> laravel::Result<ExchangeRate> {
+        app::ensure_running("the database exchange driver")?;
         let date = match on {
             Some(date) if dates::is_future(date) => return Err(future(date)),
             Some(date) => date,
@@ -559,6 +560,7 @@ impl std::fmt::Debug for CachingExchangeRateProvider {
 #[async_trait]
 impl ExchangeRateProvider for CachingExchangeRateProvider {
     async fn rate(&self, from: &Currency, to: &Currency, on: Option<Date>) -> laravel::Result<ExchangeRate> {
+        app::ensure_running("the exchange rates cache")?;
         let date = on.map_or_else(|| "latest".to_owned(), dates::format);
         let generation = self.generation.current().await?;
         let key = format!(
