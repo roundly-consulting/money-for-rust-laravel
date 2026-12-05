@@ -584,6 +584,15 @@ pub enum InvalidMoneyValue {
         /// The column precision.
         precision: u32,
     },
+    /// Something other than money where money is expected, such as a bare number given to the
+    /// `money` template filter.
+    #[error("[{key}] expects a Money instance or null, {given} given. Bare numbers carry no currency and no unit.")]
+    NotMoney {
+        /// Where it was given.
+        key: String,
+        /// Its type, as PHP's `get_debug_type` names it.
+        given: String,
+    },
     /// An amount beyond SQLite's exact range.
     #[error(
         "[{key}] does not fit a 64-bit integer, which is the exact range of a money column on {driver}; larger amounts need pgsql or MySQL."

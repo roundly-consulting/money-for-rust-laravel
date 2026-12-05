@@ -35,6 +35,8 @@ impl ServiceProvider for MoneyServiceProvider {
         app.instance(manager.clone());
         app.instance_as(Arc::new(manager) as Arc<dyn ExchangeApi>);
         app.discover(env!("CARGO_CRATE_NAME"));
+        #[cfg(feature = "views")]
+        crate::views::register(app.views());
         if app.config().section::<MoneyConfig>().run_migrations {
             app.migrations().add(migrations());
         }

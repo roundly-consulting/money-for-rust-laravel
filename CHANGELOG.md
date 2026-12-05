@@ -8,6 +8,9 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 
 ### Added
 
+- The `money` template filter behind the `views` feature, the PHP twin's `@money` Blade directive,
+  and `InvalidMoneyValue::NotMoney`.
+- Re-exports of `async_trait` and the enums' `Helpers`.
 - `Money`, `Currency`, `Ratio`, `Percentage`: exact integer minor units, the eight PHP rounding modes, allocation, splitting, averages, scaling and JSON, byte-identical to the PHP twin.
 - ISO 4217 table and custom currencies (`CurrencyRegistry`).
 - Discounts (`DiscountStack`, `DiscountAllocator`) and tax (`TaxRate`, `TaxSummary`).
@@ -22,6 +25,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 
 ### Fixed
 
+- `exchange()`, the database driver, the rates cache and the manager's writes return an error
+  outside a running application instead of panicking.
 - A feed nested deeper than 256 elements is malformed instead of overflowing the stack.
 - A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.

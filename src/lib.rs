@@ -54,6 +54,8 @@ mod rounding;
 mod schedule;
 mod tax;
 mod validation;
+#[cfg(feature = "views")]
+pub mod views;
 
 pub use amount::{Amount, Factor, Minor};
 pub use columns::{CurrencyColumn, MoneyBlueprint, MoneyColumns, MoneyJson};
@@ -80,10 +82,20 @@ pub use rounding::{RoundingMode, UnknownRoundingMode};
 pub use tax::{TaxBreakdown, TaxRate, TaxSummary};
 pub use validation::{Bound, CurrencyCode, MoneyAmount};
 
+// Hosts implement `ExchangeRateProvider` / `ExchangeRateSource` (`async_trait`) and call
+// `label()` / `to_options()` on the enums (`Helpers`) without adding those crates.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+
 /// The translation namespace: `money::validation.amount`.
 pub const NAMESPACE: &str = "money";
 
 /// The exchange API, as registered in the container: the manager, or a fake in tests.
+///
+/// # Errors
+///
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when no provider registered the API.
 pub async fn exchange() -> laravel::Result<Inject<dyn ExchangeApi>> {
-    laravel::resolve::<dyn ExchangeApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ExchangeApi>().await
 }
