@@ -5,7 +5,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  FEATURES: "sqlite"
+  FEATURES: "sqlite,views"
 
 jobs:
   lint:

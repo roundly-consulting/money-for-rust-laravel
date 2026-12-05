@@ -6,7 +6,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   # Cargo features the test run enables. A database crate needs a driver for standalone tests.
-  FEATURES: "sqlite"
+  FEATURES: "sqlite,views"
 
 jobs:
   test:
@@ -89,6 +89,11 @@ jobs:
       - name: Measure coverage
         working-directory: ${{ github.event.repository.name }}
         run: cargo llvm-cov --workspace --features "$FEATURES" --fail-under-lines 90
+
+      # llvm-cov skips doctests: compile and run the doc examples too.
+      - name: Doctests
+        working-directory: ${{ github.event.repository.name }}
+        run: cargo test --doc --workspace --features "$FEATURES"
 
   # Real-engine leg: the rates table and the money columns on PostgreSQL.
   test-pgsql:
