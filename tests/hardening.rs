@@ -303,3 +303,30 @@ fn a_json_minor_above_the_largest_integer_is_refused() {
     );
     assert!(MoneyJson::read("price", &payload).is_err());
 }
+
+/// Error texts reach HTTP responses: they name the Rust API, never the PHP twin's.
+#[test]
+fn error_messages_name_the_rust_api() {
+    let mut registry = CurrencyRegistry::new(true, 10);
+    let custom = Currency::custom("LOYALTY", 0, None, None).unwrap_or_else(|error| panic!("{error}"));
+    let _ = registry.register(custom.clone(), false);
+    let messages = [
+        Money::of_minor(1, "NOPE").err().map(|error| error.to_string()),
+        registry.register(custom, false).err().map(|error| error.to_string()),
+        Money::of_minor("99999999999999999999", "EUR")
+            .and_then(|money| money.minor_i64())
+            .err()
+            .map(|error| error.to_string()),
+    ];
+    for message in messages {
+        let message = message.unwrap_or_else(|| panic!("an error"));
+        for php in [
+            "Currencies::register",
+            "money.currencies.custom",
+            "minorInt",
+            "replace: true",
+        ] {
+            assert!(!message.contains(php), "{message}");
+        }
+    }
+}

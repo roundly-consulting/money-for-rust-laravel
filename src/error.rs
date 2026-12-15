@@ -88,7 +88,7 @@ pub enum MoneyError {
     },
     /// A currency code isn't registered.
     #[error(
-        "The currency [{code}] is not registered. Register custom currencies with Currencies::register() or money.currencies.custom."
+        "The currency [{code}] is not registered. Register custom currencies with CurrencyRegistry::register (config.section_mut::<CurrencyRegistry>())."
     )]
     #[status(422)]
     UnknownCurrency {
@@ -124,7 +124,7 @@ pub enum AmountOverflow {
         max: usize,
     },
     /// An amount doesn't fit a 64-bit integer.
-    #[error("The amount [{minor}] does not fit a 64-bit integer; use minor() (a string) instead of minorInt().")]
+    #[error("The amount [{minor}] does not fit a 64-bit integer; use minor() (a string) instead of minor_i64().")]
     Int64 {
         /// The amount in minor units.
         minor: String,
@@ -135,7 +135,9 @@ pub enum AmountOverflow {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CurrencyAlreadyRegistered {
     /// A custom currency is registered already.
-    #[error("The currency [{code}] is already registered; pass replace: true to redefine a custom currency.")]
+    #[error(
+        "The currency [{code}] is already registered; pass replace = true to CurrencyRegistry::register to redefine a custom currency."
+    )]
     Code {
         /// The code.
         code: String,
