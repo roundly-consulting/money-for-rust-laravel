@@ -41,35 +41,51 @@ or `database-sqlite`) completes the build.
 Register the provider, then work with exact amounts anywhere:
 
 ```rust
+use laravel::Application;
+use laravel::foundation::ApplicationBuilder;
 use money_for_rust_laravel::data::Convert;
 use money_for_rust_laravel::{Money, MoneyServiceProvider, RoundingMode, TaxRate, exchange, iso};
 
-Application::configure().with_providers(|providers| {
-    providers.add(MoneyServiceProvider);
-});
+// src/app.rs
+pub fn configure() -> ApplicationBuilder {
+    Application::configure().with_providers(|providers| {
+        providers.add(MoneyServiceProvider);
+    })
+}
 
-let price = Money::of_major("19.99", "EUR")?;
-let total = price.multiply(3, RoundingMode::HalfEven)?;            // 59.97 EUR
-let vat = TaxRate::of(20)?.tax_on_net(&total, RoundingMode::HalfAwayFromZero)?; // 11.99 EUR
+// In a handler, command or job:
+async fn quote() -> laravel::Result<Money> {
+    let price = Money::of_major("19.99", "EUR")?;
+    let total = price.multiply(3, RoundingMode::HalfEven)?; // 59.97 EUR
+    let vat = TaxRate::of(20)?.tax_on_net(&total, RoundingMode::HalfAwayFromZero)?; // 11.99 EUR
 
-// Split it four ways without losing a cent: 15.00, 14.99, 14.99, 14.99.
-let shares = total.split(4)?;
+    // Split it four ways without losing a cent: 15.00, 14.99, 14.99, 14.99.
+    let shares = total.split(4)?;
 
-total.format_in("en")?;                                            // "€59.97"
-total.format_in("sk")?;                                            // "59,97 €"
-Money::parse("1 234,50 €", None, Some("sk"))?;                     // 1234.50 EUR
+    total.format_in("en")?; // "€59.97"
+    total.format_in("sk")?; // "59,97\u{a0}€" (a no-break space before the sign)
+    Money::parse("1 234,50 €", None, Some("sk"))?; // 1234.50 EUR
 
-// Exchange rates (ECB by default), through the helper:
-let dollars = exchange().await?.convert(&total, &iso::USD, Convert::new()).await?;
+    // Exchange rates (ECB by default), through the helper:
+    exchange().await?.convert(&total, &iso::USD, Convert::new()).await
+}
 ```
 
 Tests swap in the fake, with static rates:
 
 ```rust
-let fake = Arc::new(ExchangeFake::new([("EUR/USD", "1.10")])?);
-app.swap_as(fake.clone() as Arc<dyn ExchangeApi>);
-// … run the code under test …
-fake.assert_rate_requested("EUR", "USD");
+use std::sync::Arc;
+
+use money_for_rust_laravel::{ExchangeApi, ExchangeFake};
+
+#[laravel::test(app = create)]
+async fn quotes_in_dollars(app: Application) -> laravel::Result<()> {
+    let fake = Arc::new(ExchangeFake::new([("EUR/USD", "1.10")])?);
+    app.swap_as(fake.clone() as Arc<dyn ExchangeApi>);
+    assert_eq!(quote().await?.to_string(), "65.97 USD");
+    fake.assert_rate_requested("EUR", "USD");
+    Ok(())
+}
 ```
 
 <!-- roundly-docs:start -->

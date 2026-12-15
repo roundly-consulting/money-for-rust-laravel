@@ -43,6 +43,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - An empty `--before`, `--from` or `--to` is absent, as in PHP, instead of an invalid date.
 - Error messages name the Rust API (`CurrencyRegistry::register`, `minor_i64()`) instead of the
   PHP twin's.
+- The README example is a complete program (imports, the app's `configure()`, an async function
+  for the code), run as written by `tests/readme.rs`; the Slovak output shows its no-break space.
 - A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.
 - A cron step near `u32::MAX` no longer overflows.
