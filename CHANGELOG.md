@@ -33,6 +33,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
   the columns stops the boot.
 - Storing rates is one transaction: a later chunk failing keeps none of the earlier ones, so the
   rates cache never serves rows the table no longer agrees with.
+- `ExchangeFake::store` keeps one rate per pair and day, the last one winning, as the real store
+  does: `stored` counts the rows and `assert_stored` no longer matches an overwritten rate.
 - A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.
 - A cron step near `u32::MAX` no longer overflows.

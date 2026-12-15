@@ -285,9 +285,21 @@ impl ExchangeApi for ExchangeFake {
             .first()
             .map_or_else(|| "manual".to_owned(), |rate| rate.source().to_owned());
         let latest_date = rates.iter().map(ExchangeRate::date).max();
-        let stored = rates.len();
+        let same = |left: &ExchangeRate, right: &ExchangeRate| {
+            left.from().code() == right.from().code()
+                && left.to().code() == right.to().code()
+                && left.date() == right.date()
+        };
+        // One row per pair and day, the last one winning, as the real store's upsert keeps it.
+        let mut written: Vec<ExchangeRate> = Vec::new();
+        for rate in rates {
+            written.retain(|kept| !same(kept, &rate));
+            written.push(rate);
+        }
+        let stored = written.len();
         if let Ok(mut items) = self.stored.lock() {
-            items.extend(rates);
+            items.retain(|kept| !written.iter().any(|rate| same(kept, rate)));
+            items.extend(written);
         }
         Ok(RefreshResult {
             source,

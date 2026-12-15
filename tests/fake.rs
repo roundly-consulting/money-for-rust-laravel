@@ -172,3 +172,22 @@ async fn recorded_calls_fail_the_nothing_assertions(app: Application) -> laravel
     }
     Ok(())
 }
+
+/// One rate per pair and day, the last one winning, as the real store's upsert keeps it.
+#[laravel::test(app = common::create)]
+async fn the_fake_keeps_the_last_rate_per_pair_and_day(app: Application) -> laravel::Result<()> {
+    let fake = Arc::new(fake());
+    app.swap_as(fake.clone() as Arc<dyn ExchangeApi>);
+    let day = date(2026, 9, 24);
+    let stored = exchange()
+        .await?
+        .store(vec![
+            ExchangeRate::from_decimal("EUR", "USD", "1.1", day, "ecb")?,
+            ExchangeRate::from_decimal("EUR", "USD", "1.2", day, "ecb")?,
+        ])
+        .await?;
+    assert_eq!(stored.stored, 1);
+    assert_eq!(fake.stored().len(), 1);
+    fake.assert_stored("EUR", "USD", Some("1.2"), None);
+    Ok(())
+}
