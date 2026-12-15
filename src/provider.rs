@@ -77,6 +77,19 @@ fn check(money: &MoneyConfig, exchange: &ExchangeConfig, registry: &CurrencyRegi
         registry.get(code)?;
     }
     dates::zone(&exchange.timezone)?;
+    // The PHP twin's minimums; the cache lifetime also stays within what a timestamp can add.
+    if !(1..=31_536_000).contains(&exchange.ecb_cache_ttl) {
+        return Err(InvalidConfiguration::invalid(
+            "money.exchange.providers.ecb.cache_ttl",
+            format!("[{}] is not between 1 and 31536000 seconds", exchange.ecb_cache_ttl),
+        ));
+    }
+    if exchange.ecb_max_bytes == 0 {
+        return Err(InvalidConfiguration::invalid(
+            "money.exchange.providers.ecb.max_bytes",
+            "the largest ECB response must be at least 1 byte",
+        ));
+    }
     if exchange.schedule {
         Cron::parse(&exchange.refresh_cron)?;
         dates::zone(&exchange.refresh_timezone).map_err(|_| {

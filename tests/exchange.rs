@@ -599,3 +599,17 @@ async fn a_store_failing_in_a_later_chunk_writes_nothing(app: Application) -> la
     );
     Ok(())
 }
+
+/// The most retries a host can set still reads the feed (no overflow on the attempt count).
+#[laravel::test(app = create)]
+async fn the_most_ecb_retries_still_read_the_feed(app: Application) -> laravel::Result<()> {
+    on_friday(&app);
+    let _http = client::fake()
+        .with("*eurofxref-daily.xml", DAILY)
+        .prevent_stray_requests();
+    let mut config = ExchangeConfig::current();
+    config.ecb_retries = u32::MAX;
+    let provider = EcbExchangeRateProvider::new(CurrencyRegistry::default(), config);
+    provider.rate(&iso::EUR, &iso::USD, None).await?;
+    Ok(())
+}

@@ -278,3 +278,27 @@ fn a_custom_code_longer_than_the_final_length_stops_the_app() {
         panic!("{error}");
     }
 }
+
+fn with_exchange(change: fn(&mut ExchangeConfig)) -> laravel::foundation::ApplicationBuilder {
+    testing_for_rust_laravel::app::configure(common::DIR, MoneyServiceProvider)
+        .with_config(move |config, _| change(config.section_mut::<ExchangeConfig>()))
+}
+
+#[test]
+fn ecb_cache_and_size_settings_out_of_range_stop_the_app() {
+    for (change, key) in [
+        (
+            (|exchange| exchange.ecb_cache_ttl = 0) as fn(&mut ExchangeConfig),
+            "cache_ttl",
+        ),
+        (|exchange| exchange.ecb_cache_ttl = u64::MAX, "cache_ttl"),
+        (|exchange| exchange.ecb_max_bytes = 0, "max_bytes"),
+    ] {
+        let error = boot_error(with_exchange(change)).unwrap_or_else(|| panic!("{key} booted"));
+        assert!(error.contains(key), "{error}");
+    }
+    assert_eq!(
+        boot_error(with_exchange(|exchange| exchange.ecb_retries = u32::MAX)),
+        None
+    );
+}

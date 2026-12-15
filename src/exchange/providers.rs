@@ -324,7 +324,7 @@ impl EcbExchangeRateProvider {
         let timeout = self.config.ecb_timeout.get();
         let response = laravel::http::client::get(&url)
             .timeout(timeout.seconds())
-            .retry(self.config.ecb_retries + 1, 250.milliseconds())
+            .retry(self.config.ecb_retries.saturating_add(1), 250.milliseconds())
             .accept("application/xml")
             .send()
             .await;
