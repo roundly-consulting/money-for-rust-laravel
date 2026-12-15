@@ -71,39 +71,46 @@ impl StoreExchangeRates {
         let latest_date = rows.iter().map(|row| row.date).max();
 
         let now = dates::now();
-        for chunk in rows.chunks(CHUNK) {
-            let values: Vec<_> = chunk
-                .iter()
-                .map(|row| {
-                    values! {
-                        base_currency: row.base.as_str(),
-                        quote_currency: row.quote.as_str(),
-                        rate: row.rate.as_str(),
-                        effective_date: row.date,
-                        source: row.source.as_str(),
-                        created_at: now,
-                        updated_at: now,
-                    }
-                })
-                .collect();
-            let driver = db::default_connection()?.driver();
-            db::table(TABLE)
-                .upsert(
-                    values,
-                    ["base_currency", "quote_currency", "effective_date"],
-                    values! {
-                        rate: keep_manual(driver, "rate"),
-                        updated_at: keep_manual(driver, "updated_at"),
-                        source: keep_manual(driver, "source"),
-                    },
-                )
-                .await?;
-        }
-        if !rows.is_empty()
-            && let Some(generation) = RateCacheGeneration::configured(&self.config)
-        {
-            generation.bump_after_write().await?;
-        }
+        let driver = db::default_connection()?.driver();
+        let generation = RateCacheGeneration::configured(&self.config);
+        // One transaction: a later chunk failing keeps none of the earlier ones, so no cached
+        // lookup outlives rows the table no longer agrees with.
+        db::transaction(async |_tx| {
+            for chunk in rows.chunks(CHUNK) {
+                let values: Vec<_> = chunk
+                    .iter()
+                    .map(|row| {
+                        values! {
+                            base_currency: row.base.as_str(),
+                            quote_currency: row.quote.as_str(),
+                            rate: row.rate.as_str(),
+                            effective_date: row.date,
+                            source: row.source.as_str(),
+                            created_at: now,
+                            updated_at: now,
+                        }
+                    })
+                    .collect();
+                db::table(TABLE)
+                    .upsert(
+                        values,
+                        ["base_currency", "quote_currency", "effective_date"],
+                        values! {
+                            rate: keep_manual(driver, "rate"),
+                            updated_at: keep_manual(driver, "updated_at"),
+                            source: keep_manual(driver, "source"),
+                        },
+                    )
+                    .await?;
+            }
+            if !rows.is_empty()
+                && let Some(generation) = &generation
+            {
+                generation.bump_after_write().await?;
+            }
+            Ok(())
+        })
+        .await?;
         Ok(RefreshResult {
             source,
             stored: rows.len(),

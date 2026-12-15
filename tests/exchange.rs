@@ -562,3 +562,40 @@ async fn a_malformed_feed_is_refused(app: Application) -> laravel::Result<()> {
     events.assert_dispatched::<ExchangeRatesRefreshFailed>();
     Ok(())
 }
+
+/// A store failing in a later chunk keeps nothing of the earlier ones, so a cached lookup never
+/// serves rates the table no longer agrees with.
+#[laravel::test(app = create)]
+async fn a_store_failing_in_a_later_chunk_writes_nothing(app: Application) -> laravel::Result<()> {
+    on_friday(&app);
+    if laravel::db::default_connection()?.driver() != laravel::db::Driver::Sqlite {
+        return Ok(());
+    }
+    let connection = laravel::db::default_connection()?;
+    laravel::db::query!(
+        connection,
+        "create trigger refuse_gbp before insert on money_exchange_rates when new.quote_currency = 'GBP' \
+         begin select raise(abort, 'refused'); end"
+    )
+    .statement()
+    .await?;
+    let mut rates: Vec<ExchangeRate> = (0..500)
+        .map(|day| {
+            rate(
+                "EUR",
+                "USD",
+                "1.1",
+                date(2020, 1, 1) + laravel::time::ToSpan::days(day),
+                "ecb",
+            )
+        })
+        .collect();
+    rates.push(rate("EUR", "GBP", "0.8", date(2026, 9, 24), "ecb"));
+    assert!(manager().await?.store(rates).await.is_err());
+    assert_eq!(
+        CurrencyRate::query().count().await?,
+        0,
+        "the first chunk was rolled back"
+    );
+    Ok(())
+}

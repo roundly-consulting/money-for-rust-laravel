@@ -31,6 +31,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - `MONEY_ISO_CURRENCIES`, the currency column length and custom currencies set in `with_config`
   reach the currency registry: it takes the final settings at boot, and a custom code longer than
   the columns stops the boot.
+- Storing rates is one transaction: a later chunk failing keeps none of the earlier ones, so the
+  rates cache never serves rows the table no longer agrees with.
 - A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.
 - A cron step near `u32::MAX` no longer overflows.
