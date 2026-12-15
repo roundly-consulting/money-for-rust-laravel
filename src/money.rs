@@ -454,7 +454,9 @@ impl Money {
             Some(serde_json::Value::String(text)) => Some(Self::of_minor(text.as_str(), &currency)?),
             Some(serde_json::Value::Number(number)) => {
                 let text = number.to_string();
-                if !text.bytes().all(|byte| byte.is_ascii_digit() || byte == b'-') {
+                // PHP decodes anything beyond an i64 (a float, or an integer above PHP_INT_MAX)
+                // to a float, which it refuses.
+                if !number.is_i64() {
                     return Err(InvalidAmount::Float {
                         reason: "a JSON number above PHP_INT_MAX decoded to a float".to_owned(),
                     }

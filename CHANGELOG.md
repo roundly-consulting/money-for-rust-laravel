@@ -38,6 +38,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - An ECB cache lifetime outside 1 to 31536000 seconds or a zero `ecb_max_bytes` stops the boot
   instead of downloading the feed on every lookup, panicking or refusing every feed; the most
   retries no longer overflow the attempt count.
+- A JSON `minor` integer above `i64::MAX` is refused as a float, as PHP decodes it, instead of
+  being read as an amount.
 - A huge `MONEY_EXCHANGE_MAX_AGE_DAYS` or `--keep-days` no longer panics, nor fails on PostgreSQL.
 - A lower-case `exchange.pivot` crosses rates like the upper-case one.
 - A cron step near `u32::MAX` no longer overflows.

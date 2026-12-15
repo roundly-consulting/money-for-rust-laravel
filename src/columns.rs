@@ -104,7 +104,7 @@ impl MoneyJson {
             Value::Object(object) => {
                 if object
                     .get("minor")
-                    .is_some_and(|minor| minor.as_number().is_some_and(serde_json::Number::is_f64))
+                    .is_some_and(|minor| minor.as_number().is_some_and(|number| !number.is_i64()))
                 {
                     return Err(
                         corrupt("the minor amount decoded to a float (a JSON number beyond PHP_INT_MAX)").into(),

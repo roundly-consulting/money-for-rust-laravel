@@ -288,3 +288,18 @@ async fn a_failed_dispatch_releases_the_unique_lock(app: Application) -> laravel
     assert!(!laravel::cache::has("money:exchange:refresh:ecb:daily").await?);
     Ok(())
 }
+
+/// A JSON integer above `i64::MAX` decodes to a float in PHP, which refuses it: so does Rust.
+#[test]
+fn a_json_minor_above_the_largest_integer_is_refused() {
+    let payload = json!({ "minor": 9_223_372_036_854_775_808_u64, "currency": "EUR" });
+    assert!(
+        matches!(
+            Money::from_json(&payload),
+            Err(MoneyError::InvalidAmount(InvalidAmount::Float { .. }))
+        ),
+        "{:?}",
+        Money::from_json(&payload)
+    );
+    assert!(MoneyJson::read("price", &payload).is_err());
+}
