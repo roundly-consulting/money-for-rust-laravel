@@ -54,6 +54,15 @@ impl Cron {
         })
     }
 
+    /// The latest minute at or before `now` the expression matches, looking back at most
+    /// `within` minutes: the occurrence a tick checked late still belongs to.
+    pub(crate) fn latest(&self, now: &ZonedDateTime, within: i64) -> Option<ZonedDateTime> {
+        // `matches` reads the minute and coarser fields only, so seconds don't matter.
+        (0..=within)
+            .filter_map(|back| now.checked_sub(laravel::time::ToSpan::minutes(back)).ok())
+            .find(|time| self.matches(time))
+    }
+
     /// Whether the expression matches `time`'s minute.
     pub(crate) fn matches(&self, time: &ZonedDateTime) -> bool {
         let at = |values: &[bool], value: i8| {

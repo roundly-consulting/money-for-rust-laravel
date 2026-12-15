@@ -41,6 +41,8 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - A JSON `minor` integer above `i64::MAX` is refused as a float, as PHP decodes it, instead of
   being read as an amount.
 - An empty `--before`, `--from` or `--to` is absent, as in PHP, instead of an invalid date.
+- A scheduler tick checked late (16:31 for the 16:30 refresh) still runs that day's refresh, once,
+  instead of skipping it.
 - Error messages name the Rust API (`CurrencyRegistry::register`, `minor_i64()`) instead of the
   PHP twin's.
 - The README example is a complete program (imports, the app's `configure()`, an async function

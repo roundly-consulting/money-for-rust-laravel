@@ -1,7 +1,7 @@
 //! Exchange rates: exact rates, providers (config, database, ECB, chain, caching) and
 //! conversion.
 
-mod cache;
+pub(crate) mod cache;
 pub(crate) mod dates;
 mod ecb_xml;
 mod providers;

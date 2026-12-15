@@ -316,3 +316,23 @@ async fn an_empty_date_option_is_absent(app: Application) -> laravel::Result<()>
         .assert_successful();
     Ok(())
 }
+
+/// A tick checked late (16:31 for the 16:30 refresh) still runs that refresh, once.
+#[laravel::test(app = scheduled)]
+async fn a_late_scheduler_tick_still_runs_the_refresh_once(app: Application) -> laravel::Result<()> {
+    let at = |time: &str| time.parse::<Timestamp>().unwrap_or_else(|error| panic!("{error}"));
+    let http = client::fake().with("*eurofxref-daily.xml", DAILY);
+    // Friday 16:29 in Berlin: not yet.
+    app.travel_to(at("2026-09-25T14:29:10Z"));
+    app.command("schedule:run").await.assert_successful();
+    http.assert_sent_count(0);
+    // 16:31: the 16:30 refresh was missed by a minute.
+    app.travel_to(at("2026-09-25T14:31:10Z"));
+    app.command("schedule:run").await.assert_successful();
+    http.assert_sent_count(1);
+    assert!(CurrencyRate::query().count().await? > 20);
+    app.travel_to(at("2026-09-25T14:32:10Z"));
+    app.command("schedule:run").await.assert_successful();
+    http.assert_sent_count(1);
+    Ok(())
+}

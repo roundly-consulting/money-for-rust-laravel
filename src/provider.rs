@@ -44,12 +44,14 @@ impl ServiceProvider for MoneyServiceProvider {
             && let Ok(cron) = Cron::parse(&exchange.refresh_cron)
         {
             let timezone = exchange.refresh_timezone.clone();
+            let store = exchange.cache_store.clone();
+            let key = format!("{}:refresh:handled", exchange.cache_prefix);
             app.schedule()
                 .command(format!("money:rates:refresh {}", exchange.refresh_source))
                 .every_minute()
                 .when(move || {
-                    let (cron, timezone) = (cron.clone(), timezone.clone());
-                    async move { Ok::<bool, laravel::Error>(cron.matches(&laravel::now().in_tz(&timezone)?)) }
+                    let (cron, timezone, store, key) = (cron.clone(), timezone.clone(), store.clone(), key.clone());
+                    async move { refresh_due(&cron, &timezone, store.as_deref(), &key).await }
                 })
                 .without_overlapping()
                 .on_one_runner();
@@ -65,6 +67,26 @@ impl ServiceProvider for MoneyServiceProvider {
         check(money, config.section::<ExchangeConfig>(), &registry)?;
         Ok(())
     }
+}
+
+/// How far back a scheduler tick looks for the occurrence it belongs to: a tick checked late
+/// (a late `schedule:run`, an earlier blocking task) still runs that occurrence's refresh.
+const CATCH_UP_MINUTES: i64 = 59;
+
+/// Whether the refresh is due: the cron's latest occurrence within [`CATCH_UP_MINUTES`] wasn't
+/// handled yet. The occurrence is remembered in the cache, so it runs once, not once per tick.
+async fn refresh_due(cron: &Cron, timezone: &str, store: Option<&str>, key: &str) -> laravel::Result<bool> {
+    use laravel::time::ToSpan as _;
+    let Some(occurrence) = cron.latest(&laravel::now().in_tz(timezone)?, CATCH_UP_MINUTES) else {
+        return Ok(false);
+    };
+    let occurrence = occurrence.strftime("%Y-%m-%d %H:%M %Z").to_string();
+    let repository = crate::exchange::cache::repository(store)?;
+    if repository.get::<String>(key).await?.as_deref() == Some(occurrence.as_str()) {
+        return Ok(false);
+    }
+    repository.put(key, &occurrence, 2.days()).await?;
+    Ok(true)
 }
 
 /// The startup checks: everything the PHP twin reads strictly fails here, at deploy time.
