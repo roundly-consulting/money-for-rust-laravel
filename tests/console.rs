@@ -302,3 +302,17 @@ fn ecb_cache_and_size_settings_out_of_range_stop_the_app() {
         None
     );
 }
+
+/// An empty date option is absent, as PHP's `DateOption::given` reads it.
+#[laravel::test(app = create)]
+async fn an_empty_date_option_is_absent(app: Application) -> laravel::Result<()> {
+    on_friday(&app);
+    let _http = client::fake().with("*eurofxref-daily.xml", DAILY);
+    app.command("money:rates:prune --before= --keep-days=30")
+        .await
+        .assert_successful();
+    app.command("money:rates:refresh ecb --from= --to=")
+        .await
+        .assert_successful();
+    Ok(())
+}

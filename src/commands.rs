@@ -81,7 +81,8 @@ pub async fn refresh_rates(
     };
     let mut input = data::RefreshExchangeRates::new(source.clone()).feed(feed);
     for (option, value) in [("from", &from), ("to", &to)] {
-        let Some(value) = value else {
+        // An empty value is absent, as PHP's `DateOption::given` reads it.
+        let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
             continue;
         };
         let Some(date) = parse_date(value) else {
@@ -136,7 +137,8 @@ pub async fn prune_rates(
     console: &mut Console,
     exchange: Inject<dyn ExchangeApi>,
 ) -> laravel::Result<u8> {
-    let before = match (before, keep_days) {
+    // An empty value is absent, as PHP's `DateOption::given` reads it.
+    let before = match (before.filter(|before| !before.is_empty()), keep_days) {
         (Some(before), _) => parse_date(&before),
         (None, Some(days)) if !days.is_empty() && days.bytes().all(|byte| byte.is_ascii_digit()) => {
             let today = dates::today_in(&ExchangeConfig::current().timezone)?;
