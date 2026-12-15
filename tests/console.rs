@@ -230,3 +230,51 @@ fn a_bad_refresh_cron_stops_the_app_when_scheduled() {
         panic!("{error}");
     }
 }
+
+/// The settings and a custom currency, all set in `with_config` (after the provider's hook).
+fn configured_in_code(length: i64) -> laravel::foundation::ApplicationBuilder {
+    testing_for_rust_laravel::app::configure(common::DIR, MoneyServiceProvider).with_config(move |config, _| {
+        let money = config.section_mut::<money_for_rust_laravel::MoneyConfig>();
+        money.currency_length = package_toolkit_for_rust_laravel::config::Ranged::new(10).unwrap();
+        money.iso_currencies = false;
+        money.default_currency = "LOYALTY".to_owned();
+        config.section_mut::<ExchangeConfig>().pivot = None;
+        config
+            .section_mut::<money_for_rust_laravel::CurrencyRegistry>()
+            .register(
+                money_for_rust_laravel::Currency::custom("LOYALTY", 0, None, None).unwrap(),
+                false,
+            )
+            .unwrap();
+        config
+            .section_mut::<money_for_rust_laravel::MoneyConfig>()
+            .currency_length = package_toolkit_for_rust_laravel::config::Ranged::new(length).unwrap();
+    })
+}
+
+#[test]
+fn settings_and_currencies_from_with_config_reach_the_registry() {
+    let app = configured_in_code(10).create();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        app.boot().await.unwrap();
+        app.scope(async || {
+            let registry = money_for_rust_laravel::currencies();
+            assert!(registry.has("LOYALTY"));
+            assert!(!registry.has("EUR"), "MONEY_ISO_CURRENCIES=false set in with_config");
+            assert_eq!(registry.max_code_length(), 10);
+        })
+        .await;
+    });
+}
+
+#[test]
+#[should_panic(expected = "LOYALTY")]
+fn a_custom_code_longer_than_the_final_length_stops_the_app() {
+    if let Some(error) = boot_error(configured_in_code(3)) {
+        panic!("{error}");
+    }
+}

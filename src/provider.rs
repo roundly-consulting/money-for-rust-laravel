@@ -24,9 +24,8 @@ impl ServiceProvider for MoneyServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
         package_toolkit_for_rust_laravel::configure(config, env);
         config.discover(env!("CARGO_CRATE_NAME"), env);
-        let money = config.section::<MoneyConfig>().clone();
-        let length = u32::try_from(money.currency_length.get()).unwrap_or(3);
-        config.set(CurrencyRegistry::new(money.iso_currencies, length));
+        // `with_config` runs after this hook: the registry takes the final settings at boot.
+        config.set(CurrencyRegistry::configuring());
     }
 
     fn register(&self, app: &mut Registrar) {
@@ -61,11 +60,9 @@ impl ServiceProvider for MoneyServiceProvider {
     #[allow(clippy::unused_async_trait_impl)]
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let config = app.config();
-        check(
-            config.section::<MoneyConfig>(),
-            config.section::<ExchangeConfig>(),
-            config.section::<CurrencyRegistry>(),
-        )?;
+        let money = config.section::<MoneyConfig>();
+        let registry = config.section::<CurrencyRegistry>().aligned(money)?;
+        check(money, config.section::<ExchangeConfig>(), &registry)?;
         Ok(())
     }
 }

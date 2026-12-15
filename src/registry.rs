@@ -4,7 +4,7 @@ use std::sync::Arc;
 use laravel::context::Context;
 
 use crate::error::{CurrencyAlreadyRegistered, InvalidCurrency, MoneyError};
-use crate::{Currency, iso};
+use crate::{Currency, MoneyConfig, iso};
 
 /// The currencies an application knows: the bundled ISO 4217 table (unless switched off) and
 /// its custom currencies.
@@ -26,6 +26,8 @@ use crate::{Currency, iso};
 pub struct CurrencyRegistry {
     iso: bool,
     max_code_length: u32,
+    /// The provider's registry: the length is checked at boot, against the final config.
+    length_checked_at_boot: bool,
     custom: Arc<BTreeMap<String, Currency>>,
 }
 
@@ -43,8 +45,38 @@ impl CurrencyRegistry {
         Self {
             iso,
             max_code_length,
+            length_checked_at_boot: false,
             custom: Arc::default(),
         }
+    }
+
+    /// The provider's registry. `with_config` callbacks run after the provider's config hook and
+    /// may still change `MONEY_ISO_CURRENCIES` or the column length, so a custom code's length is
+    /// checked at boot ([`aligned`](Self::aligned)), not when it is registered.
+    pub(crate) fn configuring() -> Self {
+        Self {
+            length_checked_at_boot: true,
+            ..Self::default()
+        }
+    }
+
+    /// This registry with the final settings: the ISO table switch and the column length from
+    /// `money`. A custom code longer than the columns is refused.
+    pub(crate) fn aligned(&self, money: &MoneyConfig) -> Result<Self, MoneyError> {
+        let max_code_length = u32::try_from(money.currency_length.get()).unwrap_or(3);
+        if let Some(code) = self.custom.keys().find(|code| code.len() > max_code_length as usize) {
+            return Err(InvalidCurrency::TooLongForSchema {
+                code: code.clone(),
+                length: max_code_length,
+            }
+            .into());
+        }
+        Ok(Self {
+            iso: money.iso_currencies,
+            max_code_length,
+            length_checked_at_boot: false,
+            custom: Arc::clone(&self.custom),
+        })
     }
 
     /// The currency with `code` (case-insensitive and trimmed).
@@ -96,7 +128,7 @@ impl CurrencyRegistry {
                 return Err(CurrencyAlreadyRegistered::Code { code }.into());
             }
         }
-        if code.len() > self.max_code_length as usize {
+        if !self.length_checked_at_boot && code.len() > self.max_code_length as usize {
             return Err(InvalidCurrency::TooLongForSchema {
                 code,
                 length: self.max_code_length,
@@ -142,6 +174,14 @@ impl CurrencyRegistry {
 /// provider ran), the ISO table alone.
 pub fn currencies() -> CurrencyRegistry {
     Context::current()
-        .and_then(|_| laravel::config().get::<CurrencyRegistry>().cloned())
+        .and_then(|_| {
+            let config = laravel::config();
+            let registry = config.get::<CurrencyRegistry>()?;
+            // Boot refused a registry the final settings don't fit, so this only lines it up.
+            Some(match config.get::<MoneyConfig>() {
+                Some(money) => registry.aligned(money).unwrap_or_else(|_| registry.clone()),
+                None => registry.clone(),
+            })
+        })
         .unwrap_or_default()
 }
