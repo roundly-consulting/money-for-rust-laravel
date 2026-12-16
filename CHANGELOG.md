@@ -23,6 +23,10 @@ All notable changes to `money-for-rust-laravel` are documented in this file. The
 - Validation rules `MoneyAmount` and `CurrencyCode`, with en and sk messages.
 - `minor_units::{normalize, from_decimal, rescale, to_i64}`, like the PHP `MinorUnits`.
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+
 ### Fixed
 
 - `exchange()`, the database driver, the rates cache and the manager's writes return an error

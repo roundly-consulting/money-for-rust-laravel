@@ -1,8 +1,8 @@
 //! The exchange-rates table: one exact rate per pair and day.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     let length = laravel::config().section::<crate::MoneyConfig>().currency_length.get();
     let length = u32::try_from(length).unwrap_or(3);
     tx.schema()

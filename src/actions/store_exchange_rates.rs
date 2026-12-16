@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::AssertSqlSafe;
 use laravel::db::{self, Driver, values};
 use laravel::time::civil::Date;
 

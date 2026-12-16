@@ -26,7 +26,7 @@ exchange rates from your config, your database or the European Central Bank.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add money-for-rust-laravel
