@@ -146,14 +146,7 @@ async fn bad_column_values_are_refused(app: Application) -> laravel::Result<()> 
 }
 
 fn input(value: Value) -> InputValue {
-    match value {
-        Value::Null => InputValue::Null,
-        Value::Bool(flag) => InputValue::Bool(flag),
-        Value::Number(number) => InputValue::Number(number.into()),
-        Value::String(text) => InputValue::String(text),
-        Value::Array(items) => InputValue::Array(items.into_iter().map(input).collect()),
-        Value::Object(_) => panic!("objects aren't used here"),
-    }
+    InputValue::from(value)
 }
 
 // The test needs the application's context (the registry and the default connection), not awaits.

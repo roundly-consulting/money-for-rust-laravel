@@ -318,8 +318,36 @@ async fn an_empty_date_option_is_absent(app: Application) -> laravel::Result<()>
 }
 
 /// A tick checked late (16:31 for the 16:30 refresh) still runs that refresh, once.
-#[laravel::test(app = scheduled)]
-async fn a_late_scheduler_tick_still_runs_the_refresh_once(app: Application) -> laravel::Result<()> {
+#[test]
+fn a_late_scheduler_tick_still_runs_the_refresh_once() -> laravel::Result<()> {
+    on_a_big_stack(late_tick)
+}
+
+/// Runs `test` in a `scheduled` application on a thread with an 8 MiB stack. In a debug build of
+/// Laravel Rust 0.4, `schedule:run` takes about 1.9 MiB of stack before it reaches a scheduled
+/// command, so the refresh it runs overflows a test thread's default 2 MiB. The crate's own share
+/// (command → action → the upsert) is under 100 KiB.
+fn on_a_big_stack<F: Future<Output = laravel::Result<()>>>(
+    test: impl FnOnce(Application) -> F + Send + 'static,
+) -> laravel::Result<()> {
+    std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap_or_else(|error| panic!("{error}"));
+            runtime.block_on(async {
+                let app = scheduled();
+                app.scope(async || test(app.clone()).await).await
+            })
+        })
+        .unwrap_or_else(|error| panic!("{error}"))
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+async fn late_tick(app: Application) -> laravel::Result<()> {
     let at = |time: &str| time.parse::<Timestamp>().unwrap_or_else(|error| panic!("{error}"));
     let http = client::fake().with("*eurofxref-daily.xml", DAILY);
     // Friday 16:29 in Berlin: not yet.

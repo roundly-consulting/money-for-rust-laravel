@@ -1,6 +1,6 @@
 [package]
 name = "money-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Exact, currency-safe money for Laravel Rust: arbitrary-precision amounts, ISO 4217 and custom currencies, en/sk formatting, discounts, tax and ECB exchange rates."
@@ -27,9 +27,9 @@ views = ["laravel-rust/minijinja"]
 features = ["sqlite", "views"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 num-bigint = "0.5"
 num-integer = "0.1"
@@ -39,8 +39,8 @@ serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]

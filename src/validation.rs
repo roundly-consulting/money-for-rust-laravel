@@ -56,7 +56,7 @@ impl CurrencyCode {
 
     /// Whether `value` passes.
     pub(crate) fn accepts(&self, value: Option<&InputValue>) -> bool {
-        let Some(InputValue::String(code)) = value else {
+        let Some(code) = value.and_then(InputValue::as_str) else {
             return false;
         };
         let Some(currency) = crate::currencies().find(code) else {
@@ -204,10 +204,8 @@ impl MoneyAmount {
         match &self.currency {
             CurrencySource::Fixed(code) => registry.find(code),
             CurrencySource::Field(field) => {
-                let Some(InputValue::String(code)) = other(field) else {
-                    return None;
-                };
-                let currency = registry.find(&code)?;
+                let code = other(field)?;
+                let currency = registry.find(code.as_str()?)?;
                 match MoneyConfig::current().allowed_currencies.map(normalize) {
                     Some(allowed) if !allowed.iter().any(|code| code == currency.code()) => None,
                     _ => Some(currency),
@@ -223,7 +221,7 @@ impl MoneyAmount {
                 Some(("digits", MoneyConfig::current().precision.get().to_string())),
             )
         };
-        if let (true, Some(InputValue::String(text))) = (self.localized, value) {
+        if let (true, Some(text)) = (self.localized, value.and_then(InputValue::as_str)) {
             return MoneyParser::from_config()
                 .parse(text, Some(currency), self.locale.as_deref())
                 .map_err(|_| ("amount", None));
